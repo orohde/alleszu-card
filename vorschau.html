@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alles zu? – Vorschau</title>
+<style>
+  :root {
+    --primary-text-color: #e1e1e1;
+    --secondary-text-color: #9b9b9b;
+    --card-background-color: #1c1c1c;
+    --secondary-background-color: #282828;
+    --divider-color: rgba(255, 255, 255, 0.14);
+  }
+  body { margin: 0; padding: 24px; background: #111; color: var(--primary-text-color); font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1 { font-size: 1.15rem; font-weight: 500; margin: 0 0 4px; }
+  p.note { color: var(--secondary-text-color); margin: 0 0 18px; font-size: 0.9rem; max-width: 60em; }
+  .wrap { max-width: 560px; margin-bottom: 18px; }
+  #log { color: var(--secondary-text-color); font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Alles zu? – Vorschau mit erfundenem Haus</h1>
+<p class="note">Oben ein Haus mit offenen Stellen, unten dasselbe Haus, wenn alles zu ist. <code>?lang=en</code> zeigt die englische Fassung.</p>
+<div class="wrap"><alleszu-card id="a"></alleszu-card></div>
+<div class="wrap"><alleszu-card id="b"></alleszu-card></div>
+<div id="log"></div>
+
+<script>
+  customElements.define("ha-card", class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" }).innerHTML =
+        "<style>:host{display:block;background:var(--card-background-color);border:1px solid #2a2a2a;border-radius:12px}</style><slot></slot>";
+    }
+  });
+  const BILDER = {
+    "door-closed": '<path d="M7 4h10v16H7zM14 12h.5"/>', "door-open": '<path d="M7 4h10v16M7 4l6 2v14l-6-2zM10 12h.5"/>',
+    "window-closed-variant": '<path d="M5 4h14v16H5zM12 4v16M5 12h14"/>', "window-open-variant": '<path d="M5 4h14v16H5zM5 4l5 3v10l-5 3M19 4l-5 3v10l5 3"/>',
+    "garage": '<path d="M4 20V9l8-5 8 5v11M7 20v-8h10v8M7 15h10"/>', "garage-open": '<path d="M4 20V9l8-5 8 5v11M7 20v-8h10v8"/>',
+    "lock": '<path d="M7 11h10v9H7zM9 11V8a3 3 0 0 1 6 0v3"/>', "lock-open-variant": '<path d="M7 11h10v9H7zM9 11V8a3 3 0 0 1 6-1"/>',
+    "check-bold": '<path d="m5 13 4 4 10-11"/>', "alert": '<path d="M12 4 3 20h18zM12 10v5M12 17.500v.5"/>', "help": '<path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18v.5"/>',
+    "help-circle-outline": '<circle cx="12" cy="12" r="8"/><path d="M10 10a2 2 0 1 1 3 2c-1 .5-1 1-1 1.500M12 16v.5"/>',
+  };
+  customElements.define("ha-icon", class extends HTMLElement {
+    connectedCallback() {
+      const name = (this.getAttribute("icon") || "").replace("mdi:", "");
+      this.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+        style="width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px);display:block">${BILDER[name] || ""}</svg>`;
+    }
+  });
+</script>
+<script src="alleszu-card.js"></script>
+<script>
+  const EN = new URLSearchParams(location.search).get("lang") === "en";
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  function house(allClosed) {
+    const states = {}, entities = {};
+    const put = (id, state, dc, de, en, min) => {
+      entities[id] = { entity_id: id, labels: [] };
+      states[id] = { entity_id: id, state, attributes: { friendly_name: EN ? en : de, device_class: dc }, last_changed: ago(min) };
+    };
+    put("binary_sensor.haustuer", "off", "door", "Haustür", "Front door", 300);
+    put("binary_sensor.terrasse", allClosed ? "off" : "on", "door", "Terrassentür", "Patio door", 12);
+    put("binary_sensor.kellertuer", "off", "door", "Kellertür", "Basement door", 5000);
+    put("binary_sensor.fenster_bad", allClosed ? "off" : "on", "window", "Fenster Bad", "Bathroom window", 190);
+    put("binary_sensor.fenster_kueche", "off", "window", "Fenster Küche", "Kitchen window", 800);
+    put("binary_sensor.fenster_schlafen", "off", "window", "Fenster Schlafzimmer", "Bedroom window", 600);
+    put("binary_sensor.fenster_keller", allClosed ? "off" : "unavailable", "window", "Fenster Keller", "Basement window", 4000);
+    put("cover.garagentor", "closed", "garage", "Garagentor", "Garage door", 700);
+    put("lock.haustuer", allClosed ? "locked" : "unlocked", undefined, "Schloss Haustür", "Front door lock", 0.5);
+    put("binary_sensor.bewegung_flur", "on", "motion", "Bewegung Flur", "Hall motion", 1);
+    return { states, entities, devices: {}, locale: { language: EN ? "en" : "de" }, language: EN ? "en" : "de" };
+  }
+  /* ?bild=a zeigt nur das Haus mit offenen Stellen, ?bild=b nur „Alles zu“ – für Bildschirmfotos */
+  const BILD = new URLSearchParams(location.search).get("bild");
+  if (BILD) {
+    document.querySelectorAll("h1, p.note, #log").forEach((e) => e.remove());
+    document.getElementById(BILD === "b" ? "a" : "b").parentElement.remove();
+  }
+  for (const [id, closed] of [["a", false], ["b", true]].filter(([id]) => !BILD || document.getElementById(id))) {
+    const card = document.getElementById(id);
+    card.setConfig({});
+    card.hass = house(closed);
+    card.addEventListener("hass-more-info", (e) => { const l = document.getElementById("log"); if (l) l.textContent = "more-info " + e.detail.entityId; });
+  }
+</script>
+</body>
+</html>
