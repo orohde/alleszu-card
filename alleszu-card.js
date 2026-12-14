@@ -12,7 +12,7 @@
  * License: MIT
  */
 
-const VERSION = "2026.12.02";
+const VERSION = "2026.12.03";
 
 const DEFAULTS = {
   title: "",
@@ -75,6 +75,18 @@ const langOf = (hass) => {
   const l = (hass && (hass.locale?.language || hass.language)) || "en";
   return String(l).toLowerCase().startsWith("de") ? "de" : "en";
 };
+/* Farben landen in style-Attributen: nur Hex-Werte zulassen, sonst Standard */
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const isHex = (v) => typeof v === "string" && HEX.test(v);
+function hexColors(colors, defaults) {
+  const out = {};
+  for (const [k, v] of Object.entries(colors || {})) {
+    if (isHex(v)) out[k] = v;
+    else if (defaults[k] !== undefined) out[k] = defaults[k];
+  }
+  return out;
+}
+
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ""));
 const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter((x) => typeof x === "string" && x);
@@ -161,7 +173,7 @@ class AllesZuCard extends HTMLElement {
     if (!config) throw new Error("config");
     const c = { ...DEFAULTS, ...config };
     for (const k of ["label", "include", "exclude"]) c[k] = list(c[k]);
-    c.colors = { ...DEFAULTS.colors, ...(config.colors || {}) };
+    c.colors = hexColors({ ...DEFAULTS.colors, ...(config.colors || {}) }, DEFAULTS.colors);
     this._config = c;
     this._sig = "";
     if (this._hass) this._render();
